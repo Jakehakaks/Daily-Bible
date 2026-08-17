@@ -161,50 +161,6 @@ async function loadBible(){
 function getToday(){
   const start=dayIndex()*2;
   todays=[];
-  for(let i=0;i<2;i++){
-    const ref=refForIndex(start+i);
-    if(!ref) continue;
-    const v=locateInBible(ref);
-    if(v) todays.push({...ref,...v});
-  }
-}
-  function refForIndex(index){
-  const books=Object.keys(bible);
-  let n=index;
-
-  for(const book of books){
-    const chapters=bible[book];
-
-    for(let c=0;c<chapters.length;c++){
-      const verses=chapters[c];
-
-      for(let v=0;v<verses.length;v++){
-        if(n===0){
-          return {
-            book,
-            chapter:c+1,
-            verse:v+1
-          };
-        }
-        n--;
-      }
-    }
-  }
-
-  return null;
-}
-
-function locateInBible(ref){
-  if(!ref || !bible[ref.book]) return null;
-
-  const chapter=bible[ref.book][ref.chapter-1];
-  if(!chapter) return null;
-
-  const text=chapter[ref.verse-1];
-  if(!text) return null;
-
-  return {text};
-}
 function showReading(){
   getToday();
   const box=document.getElementById("reading");
