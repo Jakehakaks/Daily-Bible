@@ -1,0 +1,10 @@
+{
+  "name":"Daily Bible",
+  "short_name":"Daily Bible",
+  "start_url":"./",
+  "display":"standalone",
+  "background_color":"#f5f3ee",
+  "theme_color":"#111111",
+  "description":"Read two Bible verses every day.",
+  "icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}

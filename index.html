@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Bible">
+<title>Daily Bible</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#f5f3ee;--card:#fff;--text:#171717;--muted:#777;--line:#e9e6df;--accent:#171717}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif}
+.app{max-width:720px;margin:auto;padding:env(safe-area-inset-top) 16px calc(28px + env(safe-area-inset-bottom))}
+header{padding:28px 6px 18px}
+.brand{font-size:30px;font-weight:800;letter-spacing:-.8px}
+.sub{color:var(--muted);margin-top:5px}
+.card{background:var(--card);border-radius:24px;padding:22px;margin:12px 0;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.progress{text-align:center}
+.kicker{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);font-weight:700}
+.count{font-size:48px;font-weight:850;letter-spacing:1px;margin:5px 0}
+.date{color:var(--muted)}
+.progressbar{height:8px;background:var(--line);border-radius:99px;margin-top:18px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--accent);border-radius:99px}
+button{width:100%;border:0;border-radius:16px;padding:17px 18px;font-size:17px;font-weight:750;background:#171717;color:#fff;margin-top:4px}
+button.secondary{background:#eeeae2;color:#171717}
+button:active{transform:scale(.985)}
+.verse{padding:18px 0;border-bottom:1px solid var(--line)}
+.verse:last-child{border-bottom:0}
+.ref{font-weight:800;font-size:18px;margin-bottom:8px}
+.text{font-family:Georgia,serif;font-size:20px;line-height:1.65}
+.status{text-align:center;color:var(--muted);font-size:14px;margin-top:12px}
+.hidden{display:none}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.actions button{margin:0}
+.tip{font-size:14px;line-height:1.5;color:var(--muted)}
+.install{display:none}
+.install.show{display:block}
+.small{font-size:13px;color:var(--muted);margin-top:12px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="brand">📖 Daily Bible</div>
+<div class="sub">Two verses a day. Keep going.</div>
+</header>
+
+<section class="card progress">
+<div class="kicker">Remaining</div>
+<div class="count" id="count">31_102</div>
+<div class="date" id="date">Loading...</div>
+<div class="progressbar"><div class="fill" id="fill"></div></div>
+</section>
+
+<section class="card">
+<button id="readBtn">Read today's verses</button>
+<div id="reading" class="hidden"></div>
+<div class="actions hidden" id="actions">
+<button class="secondary" id="copyBtn">Copy verses</button>
+<button class="secondary" id="shareBtn">Share</button>
+</div>
+<div class="status" id="status">Loading Bible text...</div>
+</section>
+
+<section class="card install" id="installCard">
+<div class="kicker">Make it feel like an app</div>
+<p class="tip">On iPhone, tap the Safari Share button, then tap <b>Add to Home Screen</b>. Then Daily Bible gets its own icon and opens like an app.</p>
+</section>
+
+<footer class="small">Started August 16, 2026 · KJV public-domain text</footer>
+</div>
+
+<script>
+const START = "2026-08-16";
+const TOTAL = 31102;
+const BOOKS = [
+["Genesis",1533],["Exodus",1213],["Leviticus",859],["Numbers",1288],["Deuteronomy",959],
+["Joshua",658],["Judges",618],["Ruth",85],["1 Samuel",810],["2 Samuel",695],
+["1 Kings",816],["2 Kings",719],["1 Chronicles",942],["2 Chronicles",822],["Ezra",280],
+["Nehemiah",406],["Esther",167],["Job",1070],["Psalms",2461],["Proverbs",915],
+["Ecclesiastes",222],["Song of Solomon",117],["Isaiah",1292],["Jeremiah",1364],
+["Lamentations",154],["Ezekiel",1273],["Daniel",357],["Hosea",197],["Joel",73],
+["Amos",146],["Obadiah",21],["Jonah",48],["Micah",105],["Nahum",47],["Habakkuk",56],
+["Zephaniah",53],["Haggai",38],["Zechariah",211],["Malachi",55],["Matthew",1071],
+["Mark",678],["Luke",1151],["John",879],["Acts",1007],["Romans",433],
+["1 Corinthians",437],["2 Corinthians",257],["Galatians",149],["Ephesians",155],
+["Philippians",104],["Colossians",95],["1 Thessalonians",89],["2 Thessalonians",47],
+["1 Timothy",113],["2 Timothy",83],["Titus",46],["Philemon",25],["Hebrews",303],
+["James",108],["1 Peter",105],["2 Peter",61],["1 John",105],["2 John",13],
+["3 John",14],["Jude",25],["Revelation",404]
+];
+
+let bible = null;
+let todays = [];
+
+function dayIndex(){
+  const [y,m,d]=START.split("-").map(Number);
+  const start=new Date(y,m-1,d);
+  const now=new Date();
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  return Math.max(0,Math.floor((today-start)/86400000));
+}
+function ordinalToRef(n){
+  let x=n;
+  for(const [book,total] of BOOKS){
+    if(x<total) return {book,index:x};
+    x-=total;
+  }
+  return null;
+}
+function refForIndex(n){
+  let x=n;
+  for(let b=0;b<BOOKS.length;b++){
+    const [book,total]=BOOKS[b];
+    if(x<total){
+      return {book, bookIndex:b, verseInBook:x};
+    }
+    x-=total;
+  }
+  return null;
+}
+function locateInBible(ref){
+  const book=bible[ref.bookIndex];
+  let remaining=ref.verseInBook;
+  for(let c=0;c<book.length;c++){
+    if(remaining<book[c].length) return {chapter:c+1,verse:remaining+1,text:book[c]};
+    remaining-=book[c].length;
+  }
+}
+function fmtCount(n){
+  const s=String(n).padStart(3,"0");
+  const head=String(Math.floor(n/1000));
+  return head+"_"+s.slice(-3);
+}
+function renderTop(){
+  const day=dayIndex();
+  const read=Math.min(TOTAL,day*2);
+  const remaining=Math.max(0,TOTAL-read);
+  document.getElementById("count").textContent=fmtCount(remaining);
+  document.getElementById("date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+  document.getElementById("fill").style.width=(read/TOTAL*100)+"%";
+}
+async function loadBible(){
+  const cacheKey="dailyBibleKJV_v1";
+  try{
+    const cached=localStorage.getItem(cacheKey);
+    if(cached) bible=JSON.parse(cached);
+  }catch(e){}
+  if(!bible){
+    const r=await fetch("https://raw.githubusercontent.com/midvash/bible-data/main/versions/en/kjv/kjv.json");
+    if(!r.ok) throw new Error("Bible data could not be loaded");
+    bible=await r.json();
+    try{localStorage.setItem(cacheKey,JSON.stringify(bible))}catch(e){}
+  }
+  document.getElementById("status").textContent="Bible text ready";
+}
+function getToday(){
+  const start=dayIndex()*2;
+  todays=[];
+  for(let i=0;i<2;i++){
+    const ref=refForIndex(start+i);
+    if(!ref) continue;
+    const v=locateInBible(ref);
+    if(v) todays.push({...ref,...v});
+  }
+}
+function showReading(){
+  getToday();
+  const box=document.getElementById("reading");
+  if(!todays.length){box.innerHTML="<p>You finished the whole Bible. 31,102 verses. That is actually insane bro.</p>";}
+  else{
+    box.innerHTML=todays.map(v=>`<div class="verse"><div class="ref">${v.book} ${v.chapter}:${v.verse}</div><div class="text">${escapeHtml(v.text)}</div></div>`).join("");
+  }
+  box.classList.remove("hidden");
+  document.getElementById("actions").classList.remove("hidden");
+  document.getElementById("readBtn").textContent="Hide today's verses";
+  document.getElementById("readBtn").onclick=hideReading;
+}
+function hideReading(){
+  document.getElementById("reading").classList.add("hidden");
+  document.getElementById("actions").classList.add("hidden");
+  document.getElementById("readBtn").textContent="Read today's verses";
+  document.getElementById("readBtn").onclick=showReading;
+}
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+}
+document.getElementById("copyBtn").onclick=async()=>{
+  const text=todays.map(v=>`${v.book} ${v.chapter}:${v.verse}\n${v.text}`).join("\n\n");
+  try{await navigator.clipboard.writeText(text);document.getElementById("status").textContent="Copied to clipboard";}
+  catch(e){document.getElementById("status").textContent="Copy unavailable on this browser";}
+};
+document.getElementById("shareBtn").onclick=async()=>{
+  const text=todays.map(v=>`${v.book} ${v.chapter}:${v.verse}\n${v.text}`).join("\n\n");
+  if(navigator.share){try{await navigator.share({title:"Today's Bible verses",text})}catch(e){}}
+  else document.getElementById("status").textContent="Sharing isn't available here";
+};
+document.getElementById("installCard").classList.add("show");
+renderTop();
+loadBible().catch(()=>document.getElementById("status").textContent="Open this page while connected to the internet once so the Bible text can load.");
+</script>
+</body>
+</html>
